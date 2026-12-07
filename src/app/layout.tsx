@@ -14,12 +14,29 @@ const CLERK_KEY =
   process.env.AMPLIFY_NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ??
   '';
 
+const GIVENTA_DESC = 'Giventa provides best-in-class IT solutions and consulting services.';
+const GIVENTA_OG_IMAGE = '/images/giventalogo_180x60_menu_bar.png';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://www.giventa.com'),
   title: {
     template: '%s | Giventa',
     default: 'Giventa — IT Solutions',
   },
-  description: 'Giventa provides best-in-class IT solutions and consulting services.',
+  description: GIVENTA_DESC,
+  openGraph: {
+    type: 'website',
+    siteName: 'Giventa',
+    title: 'Giventa — IT Solutions',
+    description: GIVENTA_DESC,
+    images: [{ url: GIVENTA_OG_IMAGE, alt: 'Giventa logo' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Giventa — IT Solutions',
+    description: GIVENTA_DESC,
+    images: [GIVENTA_OG_IMAGE],
+  },
 };
 
 export const dynamic = 'force-dynamic';
