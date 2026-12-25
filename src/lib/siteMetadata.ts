@@ -7,11 +7,11 @@ export const SITE_DESCRIPTION =
 
 /** 1200x630 share image. Keep it under 300 KB so WhatsApp shows the preview. */
 export const SITE_OG_IMAGE = {
-  url: '/images/brand/giventa-og-1200x630.png',
+  url: '/images/brand/giventa-og-1200x630.png?v=2',
   width: 1200,
   height: 630,
   type: 'image/png',
-  alt: 'Giventa: AI agents, built into the systems you run',
+  alt: 'Giventa: AI agents, built into the systems you run. www.giventa.com and www.adwiiseagent.ai',
 };
 
 export const SITE_ICONS: Metadata['icons'] = {
