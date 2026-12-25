@@ -48,3 +48,32 @@ export function computeFeaturedEventsFromMedia(eventsWithMedia: EventWithMedia[]
 
   return results;
 }
+
+type MediaRow = EventMediaDTO & Record<string, unknown>;
+
+function readStringField(row: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+/** Resolve a usable image URL from a media row (camelCase + snake_case). */
+export function mediaImageUrl(mediaItem: EventMediaDTO | null | undefined): string | undefined {
+  if (!mediaItem) return undefined;
+  const row = mediaItem as MediaRow;
+  return (
+    readStringField(row, 'preSignedUrl', 'pre_signed_url') ||
+    readStringField(row, 'fileUrl', 'file_url') ||
+    readStringField(
+      row,
+      'thumbnailPreSignedUrl',
+      'thumbnail_pre_signed_url',
+      'thumbnailUrl',
+      'thumbnail_url'
+    ) ||
+    undefined
+  );
+}
+
