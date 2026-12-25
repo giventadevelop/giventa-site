@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import GlobexContactForm from '@/components/globex/GlobexContactForm';
+import AgentField from '@/components/site/AgentField';
+import ContactForm from '@/components/site/ContactForm';
 import { getServiceBySlug, SERVICE_DETAILS } from '@/lib/serviceDetails';
+import { pageMetadata } from '@/lib/siteMetadata';
 
 type ServiceDetailPageProps = {
   params: Promise<{ slug: string }>;
@@ -18,10 +20,7 @@ export async function generateMetadata({ params }: ServiceDetailPageProps): Prom
   if (!service) {
     return { title: 'Service Not Found' };
   }
-  return {
-    title: `${service.title} | Giventa Services`,
-    description: service.summary,
-  };
+  return pageMetadata({ title: service.title, description: service.summary, path: `/services/${slug}` });
 }
 
 export default async function ServiceDetailPage({ params }: ServiceDetailPageProps) {
@@ -33,59 +32,30 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
 
   return (
     <>
-      <section className="page-title">
-        <div className="pattern-layer-one" style={{ backgroundImage: 'url(/images/background/pattern-16.png)' }}></div>
-        <div className="auto-container">
-          <h2>{service.title}</h2>
-          <ul className="page-breadcrumb">
-            <li><Link href="/">home</Link></li>
-            <li><Link href="/services">Services</Link></li>
-            <li>{service.title}</li>
-          </ul>
+      <section className="gv-hero" style={{ minHeight: 560 }}>
+        <div className="gv-hero__scene"><AgentField shape="stack" offset={1.25} height={560} /></div>
+        <div className="gv-wrap gv-hero__in">
+          <div className="gv-hero__copy">
+            <Link href="/services" className="gv-link gv-link--lime">All services</Link>
+            <h1 className="gv-display">{service.title}</h1>
+            <p className="gv-lead">{service.summary}</p>
+          </div>
+          <div className="gv-hero__space" />
         </div>
       </section>
-
-      <section className="about-section">
-        <div className="auto-container">
-          <div className="sec-title">
-            <div className="title">GIVENTA SERVICES</div>
-            <h2>{service.title}</h2>
-          </div>
-          <p className="text">{service.summary}</p>
-          {service.body.map((paragraph) => (
-            <p className="text" key={paragraph}>
-              {paragraph}
-            </p>
-          ))}
-          <div className="btn-box" style={{ marginTop: 24 }}>
-            <Link href="/contact-us" className="theme-btn btn-style-one">
-              <span className="txt">Request a Consultation</span>
-            </Link>
-          </div>
+      <section className="gv-section gv-section--azure">
+        <div className="gv-wrap gv-split gv-split--center">
+          <div className="gv-stack">{service.body.map((paragraph) => <p key={paragraph} style={{ fontSize: 22, lineHeight: 1.45 }}>{paragraph}</p>)}</div>
+          <div className="gv-note"><strong>What AI adds</strong>{service.ai}</div>
         </div>
       </section>
-
-      <section className="appointment-section style-two">
-        <div className="image-layer" style={{ backgroundImage: 'url(/images/background/4.jpg)' }}></div>
-        <div className="auto-container">
-          <div className="sec-title light centered">
-            <div className="title">CONTACT US</div>
-            <h2>Ask About {service.title}</h2>
+      <section className="gv-section">
+        <div className="gv-wrap gv-split">
+          <div className="gv-stack">
+            <h2 className="gv-h2">Ask about {service.title}</h2>
+            <p className="gv-text gv-measure">Tell us what you want to build or improve. Our team will respond shortly.</p>
           </div>
-          <div className="inner-container">
-            <div className="row clearfix">
-              <div className="form-column col-lg-8 col-md-12 col-sm-12" style={{ margin: '0 auto' }}>
-                <div className="inner-column">
-                  <GlobexContactForm
-                    variant="appointment"
-                    formId={`service-${slug}-contact-form`}
-                    submitLabel="Send Inquiry"
-                    inquiryContext={service.title}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <ContactForm inquiryContext={service.title} />
         </div>
       </section>
     </>

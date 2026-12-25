@@ -9,6 +9,7 @@ const isPublicRouteClerk = createRouteMatcher([
   '/home(.*)',
   '/about-us(.*)',
   '/services(.*)',
+  '/agentic-ai(.*)',
   '/contact-us(.*)',
   '/sign-in(.*)',
   '/sign-up(.*)',

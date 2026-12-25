@@ -34,7 +34,9 @@ scripts/
 | `/` | Home |
 | `/home` | Redirects to `/` |
 | `/about-us` | About Us |
+| `/agentic-ai` | Agentic AI services |
 | `/services` | Services |
+| `/services/[slug]` | Service detail and inquiry form |
 | `/contact-us` | Contact Us |
 
 ## Development
@@ -45,6 +47,12 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+## Public site design
+
+The public pages use `src/components/site`, styled by `src/styles/giventa-site.css` and documented in
+`design_systems/giventa-home/index.html`. The older `_content` and `components/globex` files are no longer
+rendered by these pages.
 
 ## Regenerating page content
 

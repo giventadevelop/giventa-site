@@ -5,6 +5,7 @@ import GoogleAdSenseScript from '@/components/ads/GoogleAdSenseScript';
 import GiventaAppProviders from '@/components/GiventaAppProviders';
 import { getSharedAdsensePublisherIdForMeta } from '@/lib/adsense/sharedPublisherId';
 import { getClerkProviderSatelliteProps } from '@/lib/clerkSatellite';
+import { SITE_DESCRIPTION, SITE_ICONS, SITE_NAME, SITE_OG_IMAGE, SITE_TITLE } from '@/lib/siteMetadata';
 import { headers } from 'next/headers';
 
 const adsensePublisherId = getSharedAdsensePublisherIdForMeta();
@@ -14,28 +15,26 @@ const CLERK_KEY =
   process.env.AMPLIFY_NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ??
   '';
 
-const GIVENTA_DESC = 'Giventa provides best-in-class IT solutions and consulting services.';
-const GIVENTA_OG_IMAGE = '/images/giventalogo_180x60_menu_bar.png';
-
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://www.giventa.com'),
   title: {
     template: '%s | Giventa',
-    default: 'Giventa — IT Solutions',
+    default: SITE_TITLE,
   },
-  description: GIVENTA_DESC,
+  description: SITE_DESCRIPTION,
+  icons: SITE_ICONS,
   openGraph: {
     type: 'website',
-    siteName: 'Giventa',
-    title: 'Giventa — IT Solutions',
-    description: GIVENTA_DESC,
-    images: [{ url: GIVENTA_OG_IMAGE, alt: 'Giventa logo' }],
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [SITE_OG_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Giventa — IT Solutions',
-    description: GIVENTA_DESC,
-    images: [GIVENTA_OG_IMAGE],
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [SITE_OG_IMAGE.url],
   },
 };
 

@@ -38,10 +38,11 @@ export function splitFullName(fullName: string): { firstName: string; lastName: 
 
 export function appendFormExtras(
   message: string,
-  extras: { phone?: string; website?: string; department?: string }
+  extras: { topic?: string; phone?: string; website?: string; department?: string }
 ): string {
   let body = message.trim();
   const lines: string[] = [];
+  if (extras.topic?.trim()) lines.push(`Topic: ${extras.topic.trim()}`);
   if (extras.phone?.trim()) lines.push(`Phone: ${extras.phone.trim()}`);
   if (extras.website?.trim()) lines.push(`Website: ${extras.website.trim()}`);
   if (extras.department?.trim()) lines.push(`Department: ${extras.department.trim()}`);
