@@ -3,23 +3,30 @@
 export const PLATFORM_URL = 'https://www.adwiiseagent.ai';
 
 /** Tools on the right of the AdwiiseAgent diagram. */
-export const PLATFORM_TOOLS = ['Events', 'Tickets', 'Payments', 'Donations', 'Media', 'AI search'] as const;
+export const PLATFORM_TOOLS = ['Events', 'Tickets', 'Payments', 'Donations', 'Sponsors', 'Media', 'AI assistant', 'AI search'] as const;
 export type PlatformTool = (typeof PLATFORM_TOOLS)[number];
 
 /** Organization types on the left. `tools` are the ones each type typically uses. Icons sit on a 22px grid. */
 export const PLATFORM_CLIENTS: readonly { name: string; icon: string; tools: readonly PlatformTool[]; text: string }[] = [
-  { name: 'Communities', icon: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 18c0-3 2.500-5 5.500-5s5.500 2 5.500 5M14.500 4.500a3 3 0 0 1 0 5.500M16 13.200c2.100.5 3.500 2.300 3.500 4.800', tools: ['Events', 'Tickets', 'Donations', 'Media'], text: 'Community groups run events, ticket sales, donations and galleries in one place.' },
-  { name: 'Organizations', icon: 'M4 19V4h9v15M13 9h5v10M2.500 19h17M7 8h3M7 12h3M7 16h3', tools: ['Events', 'Payments', 'Media', 'AI search'], text: 'Organizations keep events, payments, media and search under their own brand.' },
-  { name: 'Schools', icon: 'M2 8.500L11 4l9 4.500-9 4.500zM6 11v5c3 2 7 2 10 0v-5M20 8.500V14', tools: ['Events', 'Payments', 'Media'], text: 'Schools publish news and events, collect fees and share galleries.' },
+  { name: 'Communities', icon: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 18c0-3 2.500-5 5.500-5s5.500 2 5.500 5M14.500 4.500a3 3 0 0 1 0 5.500M16 13.200c2.100.5 3.500 2.300 3.500 4.800', tools: ['Events', 'Tickets', 'Donations', 'Sponsors', 'Media'], text: 'Communities run events, tickets, donations and galleries in one place.' },
+  { name: 'Organizations', icon: 'M4 19V4h9v15M13 9h5v10M2.500 19h17M7 8h3M7 12h3M7 16h3', tools: ['Events', 'Payments', 'Sponsors', 'Media', 'AI assistant'], text: 'Organizations run events, payments and media, with an AI assistant, under their own brand.' },
+  { name: 'Schools', icon: 'M2 8.500L11 4l9 4.500-9 4.500zM6 11v5c3 2 7 2 10 0v-5M20 8.500V14', tools: ['Events', 'Payments', 'Media', 'AI assistant'], text: 'Schools publish events, collect fees and answer visitors with an AI assistant.' },
   { name: 'Churches', icon: 'M11 2v6M8.500 4.500h5M4 19v-7l7-4 7 4v7zM9 19v-4h4v4', tools: ['Events', 'Donations', 'Media'], text: 'Churches share services and events, and take donations online.' },
-  { name: 'Sports teams', icon: 'M6 3h10v5a5 5 0 0 1-10 0zM6 5H3c0 3 1 4.500 3.500 4.500M16 5h3c0 3-1 4.500-3.500 4.500M11 13v4M7 19h8', tools: ['Events', 'Tickets', 'Payments', 'Media'], text: 'Teams manage fixtures, tournaments, registrations and photos.' },
-  { name: 'Event organizers', icon: 'M3 6h16v13H3zM3 10h16M7 3v4M15 3v4M8 14.500l2 2 4-4', tools: ['Events', 'Tickets', 'Payments', 'Media', 'AI search'], text: 'Organizers list events, sell tickets and check guests in.' },
+  { name: 'Sports teams', icon: 'M6 3h10v5a5 5 0 0 1-10 0zM6 5H3c0 3 1 4.500 3.500 4.500M16 5h3c0 3-1 4.500-3.500 4.500M11 13v4M7 19h8', tools: ['Events', 'Tickets', 'Payments', 'Sponsors', 'Media'], text: 'Teams manage fixtures, tournaments, registrations and photos.' },
+  { name: 'Event organizers', icon: 'M3 6h16v13H3zM3 10h16M7 3v4M15 3v4M8 14.500l2 2 4-4', tools: ['Events', 'Tickets', 'Payments', 'Sponsors', 'Media'], text: 'Organizers list events, sell tickets and check guests in.' },
   { name: 'Music schools', icon: 'M8 16V5l10-2v11M8 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM18 14a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z', tools: ['Events', 'Payments', 'Media'], text: 'Music schools promote recitals, take payments and post recordings.' },
   { name: 'Retail shops', icon: 'M4 9v10h14V9M2.500 9L5 3h12l2.500 6zM9 19v-5h4v5', tools: ['Payments', 'Media', 'AI search'], text: 'Shops get a branded site with payments and searchable banners.' },
+  { name: 'Restaurants', icon: 'M6 3v16M3.500 3v5a2.500 2.500 0 0 0 5 0V3M16 19v-7M16 12c-2.500 0-3-2-3-4.500S14.500 3 16 3z', tools: ['Payments', 'Media', 'AI assistant'], text: 'Restaurants get a branded site with payments, photos and an AI assistant.' },
+  { name: 'Personal profiles', icon: 'M11 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3.500 19c0-3.500 3-5.500 7.500-5.500s7.500 2 7.500 5.500', tools: ['Events', 'Media', 'AI search'], text: 'Professionals keep their profile, events and media on one domain.' },
 ];
 
 /** What the platform handles itself. */
-export const PLATFORM_LAYERS = ['AI tools', 'Site setup and branding', 'Domains and hosting', 'Staff dashboard'] as const;
+export const PLATFORM_LAYERS = [
+  { name: 'AI tools', icon: 'M11 3v4M11 15v4M3 11h4M15 11h4M11 8.500l2.500 2.500-2.500 2.500L8.500 11z' },
+  { name: 'Setup and branding', icon: 'M4 18l1-4L15 4l3 3L8 17zM13 6l3 3' },
+  { name: 'Domains and hosting', icon: 'M3 4h16v6H3zM3 12h16v6H3zM6.500 7h.01M6.500 15h.01' },
+  { name: 'Staff dashboard', icon: 'M3 4h16v14H3zM3 8.500h16M9 8.500V18' },
+] as const;
 
 export const HERO_SCENES = [
   { shape: 'wave', title: 'Your data', text: 'Requests, documents and events as they arrive' },

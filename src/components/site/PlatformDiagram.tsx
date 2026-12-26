@@ -3,123 +3,120 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { PLATFORM_CLIENTS, PLATFORM_LAYERS, PLATFORM_TOOLS } from './content';
+import { startFibres, type FibreEngine } from './fibres';
 
-const HEIGHT = 424;
-const NODE = 46;
-const WIDTH = 64;
-const ROTATE_MS = 3200;
+const ROTATE_MS = 3600;
 
-/** Middle of row `i` when `count` rows are spread over the diagram height. */
-const rowCentre = (i: number, count: number) => NODE / 2 + (i * (HEIGHT - NODE)) / (count - 1);
-
-/** Right-angled wire with rounded corners between a row and the hub. */
-function wire(from: number, to: number): string {
-  const mid = WIDTH / 2;
-  const gap = to - from;
-  if (Math.abs(gap) < 1) return `M0 ${from}H${WIDTH}`;
-  const r = Math.min(10, Math.abs(gap) / 2);
-  const s = Math.sign(gap);
-  return `M0 ${from}H${mid - r}Q${mid} ${from} ${mid} ${from + s * r}V${to - s * r}Q${mid} ${to} ${mid + r} ${to}H${WIDTH}`;
-}
-
-const IN_WIRES = PLATFORM_CLIENTS.map((_, i) => wire(rowCentre(i, PLATFORM_CLIENTS.length), HEIGHT / 2));
-const OUT_WIRES = PLATFORM_TOOLS.map((_, i) => wire(HEIGHT / 2, rowCentre(i, PLATFORM_TOOLS.length)));
-
-const Drop = () => (
-  <svg className="gv-map__drop" viewBox="0 0 100 44" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-    <path d="M50 0V44" />
-    <path d="M50 0V44" pathLength={100} className="pulse" />
-  </svg>
-);
-
-/** Who the platform serves, what it handles and which tools each organization type uses. */
+/** Live map of the platform: who it serves, the shared core, and the tools each organization type uses. */
 export default function PlatformDiagram() {
   const [active, setActive] = useState(0);
   const [chosen, setChosen] = useState(false);
+  const [moving, setMoving] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<FibreEngine | null>(null);
   const client = PLATFORM_CLIENTS[active];
 
   useEffect(() => {
-    if (chosen || !rootRef.current) return;
+    if (!rootRef.current || !canvasRef.current) return;
+    const engine = startFibres(rootRef.current, canvasRef.current);
+    engineRef.current = engine;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const follow = () => setMoving(!reduced.matches);
+    follow();
+    reduced.addEventListener('change', follow);
+    return () => {
+      reduced.removeEventListener('change', follow);
+      engine?.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    engineRef.current?.select(active, client.tools.map((tool) => PLATFORM_TOOLS.indexOf(tool)));
+  }, [active, client]);
+
+  useEffect(() => {
+    engineRef.current?.setMoving(moving);
+  }, [moving]);
+
+  useEffect(() => {
+    if (chosen || !moving || !rootRef.current) return;
     let visible = false;
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
     });
     observer.observe(rootRef.current);
     const timer = setInterval(() => {
-      if (visible && !reduced.matches) setActive((i) => (i + 1) % PLATFORM_CLIENTS.length);
+      if (visible) setActive((i) => (i + 1) % PLATFORM_CLIENTS.length);
     }, ROTATE_MS);
     return () => {
       clearInterval(timer);
       observer.disconnect();
     };
-  }, [chosen]);
+  }, [chosen, moving]);
 
   return (
-    <div ref={rootRef} className="gv-map">
-      <div className="gv-map__grid">
-        <div>
-          <h3 className="gv-map__title">Who we serve</h3>
-          <div className="gv-map__col" role="group" aria-label="Organization types">
-            {PLATFORM_CLIENTS.map((item, i) => (
-              <button
-                key={item.name}
-                type="button"
-                className="gv-map__client"
-                aria-pressed={i === active}
-                onClick={() => {
-                  setChosen(true);
-                  setActive(i);
-                }}
-              >
-                <Icon size={22} strokeWidth={1.7} d={item.icon} />
-                {item.name}
-              </button>
-            ))}
+    <div className="gv-map">
+      <div ref={rootRef} className={moving ? 'gv-map__stage' : 'gv-map__stage is-still'}>
+        <canvas ref={canvasRef} className="gv-map__fibres" aria-hidden="true" />
+        <div className="gv-map__grid">
+          <div className="gv-map__side">
+            <h3 className="gv-map__title">Who we serve</h3>
+            <div className="gv-map__col" role="group" aria-label="Organization types">
+              {PLATFORM_CLIENTS.map((item, i) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  data-in=""
+                  className="gv-map__client"
+                  aria-pressed={i === active}
+                  onClick={() => {
+                    setChosen(true);
+                    setActive(i);
+                  }}
+                >
+                  <Icon size={22} strokeWidth={1.7} d={item.icon} />
+                  {item.name}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div aria-hidden="true">
-          <p className="gv-map__title gv-map__wires" style={{ height: 'auto' }}>&nbsp;</p>
-          <svg className="gv-map__wires" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-            {IN_WIRES.map((d, i) => <path key={i} d={d} />)}
-            <path d={IN_WIRES[active]} className="is-on" />
-            <path key={active} d={IN_WIRES[active]} pathLength={100} className="pulse" />
-          </svg>
-          <Drop />
-        </div>
-
-        <div>
-          <h3 className="gv-map__title">The platform</h3>
           <div className="gv-map__hub">
-            <img src="/images/logos/adwiise-agent/adwiise-agent-mark.svg" alt="" width={84} height={84} />
-            <strong>AdwiiseAgent</strong>
-            <span>One dashboard for every site</span>
-            <ul>{PLATFORM_LAYERS.map((layer) => <li key={layer}>{layer}</li>)}</ul>
+            <svg data-core="" viewBox="0 0 48 48" aria-hidden="true">
+              <path className="layer-3" d="M24 30L44 38L24 46L4 38Z" fill="#6A46F5" />
+              <path className="layer-2" d="M24 20L44 28L24 36L4 28Z" fill="#4AA0EE" />
+              <path className="layer-1" d="M24 2L40 30L24 23.5L8 30Z" fill="#3EE6C4" />
+            </svg>
+            <div className="gv-map__name" data-name="">
+              <h3>AdwiiseAgent</h3>
+              <p>One dashboard for every site</p>
+            </div>
+          </div>
+
+          <div className="gv-map__side">
+            <h3 className="gv-map__title" data-out-title="">What they run</h3>
+            <ul className="gv-map__col gv-map__col--tools">
+              {PLATFORM_TOOLS.map((tool) => (
+                <li key={tool} data-out="" className={client.tools.includes(tool) ? 'gv-map__tool is-on' : 'gv-map__tool'}>{tool}</li>
+              ))}
+            </ul>
           </div>
         </div>
-
-        <div aria-hidden="true">
-          <p className="gv-map__title gv-map__wires" style={{ height: 'auto' }}>&nbsp;</p>
-          <svg className="gv-map__wires" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-            {OUT_WIRES.map((d, i) => <path key={i} d={d} />)}
-            {PLATFORM_TOOLS.map((tool, i) => client.tools.includes(tool) && <path key={tool} d={OUT_WIRES[i]} className="is-on is-out" />)}
-            {PLATFORM_TOOLS.map((tool, i) => client.tools.includes(tool) && <path key={`${active}-${tool}`} d={OUT_WIRES[i]} pathLength={100} className="pulse" />)}
-          </svg>
-          <Drop />
-        </div>
-
-        <div>
-          <h3 className="gv-map__title">What they run</h3>
-          <ul className="gv-map__col gv-map__col--tools">
-            {PLATFORM_TOOLS.map((tool) => (
-              <li key={tool} className={client.tools.includes(tool) ? 'gv-map__tool is-on' : 'gv-map__tool'}>{tool}</li>
-            ))}
-          </ul>
-        </div>
+        <ul className="gv-map__base" data-base="" aria-label="Built into the platform">
+          {PLATFORM_LAYERS.map((layer) => (
+            <li key={layer.name}><Icon size={22} strokeWidth={1.7} d={layer.icon} />{layer.name}</li>
+          ))}
+        </ul>
       </div>
-      <p className="gv-map__note" aria-live={chosen ? 'polite' : 'off'}>{client.text}</p>
+      <div className="gv-map__foot">
+        <p aria-live={chosen ? 'polite' : 'off'}>{client.text}</p>
+        <button type="button" className="gv-map__pause" onClick={() => setMoving((on) => !on)}>
+          <Icon size={22} strokeWidth={2} d={moving ? 'M8 5v12M14 5v12' : 'M7 4l10 7-10 7z'} />
+          {moving ? 'Pause' : 'Play'}
+        </button>
+      </div>
     </div>
   );
 }
