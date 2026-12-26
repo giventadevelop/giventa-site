@@ -13,7 +13,7 @@ import {
   isUpcomingEventForHero,
   type HeroMediaRow,
 } from '@/lib/hero/heroSliderMedia';
-import { resolveHeroImages } from '@/lib/hero/defaultHeroImages';
+import { BUNDLED_EMERGENCY_HERO_IMAGE, resolveHeroImages } from '@/lib/hero/defaultHeroImages';
 import { useTenantSettings } from '@/components/TenantSettingsProvider';
 import { useDeferredFetch } from '@/hooks/usePageReady';
 import { getHomepageCacheKey, HOMEPAGE_CACHE_INVALIDATE_CHANNEL } from '@/lib/homepageCacheKeys';
@@ -23,7 +23,7 @@ import GivebutterDonateButton from '@/components/GivebutterDonateButton';
 const HERO_SLIDER_CAP = 24;
 
 /** Shown when no upcoming event hero images are available. */
-const HERO_FALLBACK_NO_EVENTS_IMAGE = '/images/hero_section/default_cloud_hero_image_1.webp';
+const HERO_FALLBACK_NO_EVENTS_IMAGE = BUNDLED_EMERGENCY_HERO_IMAGE;
 
 /** Crossfade duration — must match `.hero-crossfade-layer` opacity transition in globals.css. */
 const HERO_SLIDESHOW_CROSSFADE_MS = 420;
