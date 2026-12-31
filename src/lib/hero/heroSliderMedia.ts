@@ -108,9 +108,15 @@ export function getHeroMediaDurationMs(media: HeroMediaRow): number {
   return sec != null && sec > 0 ? Math.max(1000, Math.min(600000, sec * 1000)) : 8000;
 }
 
+/** True when the event is inactive. `undefined`/`null` count as active (schema default). */
+function isInactiveEventForHero(event: EventDetailsDTO): boolean {
+  const row = event as EventDetailsDTO & { is_active?: boolean | null };
+  return event.isActive === false || row.is_active === false;
+}
+
 /** True when the linked event is active and still upcoming (start today or later; recurring uses next occurrence). */
 export function isUpcomingEventForHero(event: EventDetailsDTO): boolean {
-  if (event.isActive === false) return false;
+  if (isInactiveEventForHero(event)) return false;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -165,7 +171,7 @@ async function resolveUpcomingEventIdsForHeroMedia(mediaList: HeroMediaRow[]): P
 const HERO_FETCH_PAGE_SIZE = 100;
 
 /**
- * Load homepage hero candidates: hero-flagged media for upcoming events only,
+ * Load homepage hero candidates: hero-flagged media for active upcoming events only,
  * sorted by displayOrder ascending. Excludes past events and standalone media.
  */
 export async function fetchHomepageHeroMediaList(tenantId: string): Promise<HeroMediaRow[]> {
