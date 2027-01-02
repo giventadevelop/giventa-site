@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import type { EventDetailsDTO, EventMediaDTO } from '@/types';
 import { getTenantId } from '@/lib/env';
 import { proxyApiPath } from '@/lib/proxyApiPath';
+import { isEventEnded } from '@/lib/homepage/eventLiveWindow';
 
 export interface EventWithMedia {
   event: EventDetailsDTO;
@@ -25,23 +26,26 @@ export const useEventsData = (enabled: boolean = true) => {
     error: null,
   });
 
-  // Check if event is in next 1 year
-  const isEventInNextYear = (eventDate: string, today: Date): boolean => {
-    // Use the same today date as the filtering logic to ensure consistency
-    const oneYearFromNow = new Date();
+  const eventLocalDate = (dateValue?: string | null): Date | null => {
+    if (!dateValue) return null;
+    const [year, month, day] = dateValue.split('-').map(Number);
+    if (!year || !month || !day) return null;
+    const date = new Date(year, month - 1, day);
+    date.setHours(0, 0, 0, 0);
+    return date;
+  };
+
+  // Keep currently running events (start may already be past) through endDate,
+  // plus events starting within the next year.
+  const isCurrentOrUpcomingEvent = (event: EventDetailsDTO, today: Date): boolean => {
+    if (event.isActive === false) return false;
+    if (isEventEnded(event)) return false;
+    const start = eventLocalDate(event.startDate);
+    if (!start) return false;
+    const oneYearFromNow = new Date(today);
     oneYearFromNow.setFullYear(today.getFullYear() + 1);
-    oneYearFromNow.setHours(23, 59, 59, 999); // End of day
-
-    // Parse the event date as local date (not UTC) to avoid timezone issues
-    // The eventDate is in YYYY-MM-DD format, so we need to parse it as local time
-    const [year, month, day] = eventDate.split('-').map(Number);
-    const eventStartDate = new Date(year, month - 1, day); // month is 0-indexed
-    eventStartDate.setHours(0, 0, 0, 0); // Reset time to start of day
-
-    console.log(`Date comparison for ${eventDate}: eventStartDate=${eventStartDate.toISOString()}, today=${today.toISOString()}, oneYearFromNow=${oneYearFromNow.toISOString()}`);
-    console.log(`Event date >= today: ${eventStartDate >= today}, Event date <= oneYearFromNow: ${eventStartDate <= oneYearFromNow}`);
-
-    return eventStartDate >= today && eventStartDate <= oneYearFromNow;
+    oneYearFromNow.setHours(23, 59, 59, 999);
+    return start <= oneYearFromNow;
   };
 
   useEffect(() => {
@@ -106,12 +110,8 @@ export const useEventsData = (enabled: boolean = true) => {
         today.setHours(0, 0, 0, 0); // Reset time to start of day for consistency
         console.log(`Events Data - Today's date: ${today.toDateString()} (${today.toISOString()})`);
 
-        // Filter upcoming events (next 1 year and active)
-        const upcomingEvents = events.filter(event =>
-          event.startDate &&
-          isEventInNextYear(event.startDate, today) &&
-          event.isActive
-        );
+        // Current and upcoming events (endDate on or after today, start within 1 year)
+        const upcomingEvents = events.filter((event) => isCurrentOrUpcomingEvent(event, today));
 
         console.log('Upcoming events in next 1 year:', upcomingEvents.length);
 

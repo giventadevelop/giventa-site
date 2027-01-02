@@ -6,16 +6,7 @@ import {
   type EventWithMedia,
   type FeaturedEventWithMedia,
 } from '@/lib/homepage/featuredEvents';
-
-function isEventInNextYear(eventDate: string, today: Date): boolean {
-  const oneYearFromNow = new Date();
-  oneYearFromNow.setFullYear(today.getFullYear() + 1);
-  oneYearFromNow.setHours(23, 59, 59, 999);
-  const [year, month, day] = eventDate.split('-').map(Number);
-  const eventStartDate = new Date(year, month - 1, day);
-  eventStartDate.setHours(0, 0, 0, 0);
-  return eventStartDate >= today && eventStartDate <= oneYearFromNow;
-}
+import { isEventEnded } from '@/lib/homepage/eventLiveWindow';
 
 /**
  * Server-only: same pipeline as `useEventsData` + featured filter, for SSR first paint.
@@ -47,9 +38,17 @@ export async function fetchFeaturedEventsForHomepageServer(): Promise<FeaturedEv
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const upcomingEvents = events.filter(
-      (event) => event.startDate && isEventInNextYear(event.startDate, today) && event.isActive
-    );
+    const oneYearFromNow = new Date(today);
+    oneYearFromNow.setFullYear(today.getFullYear() + 1);
+    oneYearFromNow.setHours(23, 59, 59, 999);
+    const upcomingEvents = events.filter((event) => {
+      if (!event.startDate || event.isActive === false || isEventEnded(event)) return false;
+      const [year, month, day] = event.startDate.split('-').map(Number);
+      if (!year || !month || !day) return false;
+      const start = new Date(year, month - 1, day);
+      start.setHours(0, 0, 0, 0);
+      return start <= oneYearFromNow;
+    });
 
     const eventsWithMedia: EventWithMedia[] = [];
 

@@ -8,6 +8,8 @@ import type { EventDetailsDTO, EventMediaDTO } from '@/types';
 import { useFilteredEvents } from '@/hooks/useFilteredEvents';
 import { useDeferredFetch } from '@/hooks/usePageReady';
 import { EventStripBannerImage } from '@/components/EventStripBannerImage';
+import { timeZoneAbbr } from '@/lib/eventTimeZone';
+import { EventMapsLink } from '@/components/EventMapsLink';
 
 interface LiveEventWithMedia {
   event: EventDetailsDTO;
@@ -116,7 +118,11 @@ const LiveEventsSection: React.FC = () => {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                           </div>
-                          <span className="text-xs font-medium">{liveEvent.event.startTime}</span>
+                          <span className="text-xs font-medium">
+                            {liveEvent.event.startTime}
+                            {liveEvent.event.endTime ? ` – ${liveEvent.event.endTime}` : ''}
+                            {` (${timeZoneAbbr(liveEvent.event.startDate, liveEvent.event.timezone)})`}
+                          </span>
                         </div>
                       )}
 
@@ -129,7 +135,10 @@ const LiveEventsSection: React.FC = () => {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
                           </div>
-                          <span className="text-xs font-medium truncate">{liveEvent.event.location}</span>
+                          <span className="text-xs font-medium truncate inline-flex items-center gap-1 min-w-0">
+                            {liveEvent.event.location}
+                            <EventMapsLink location={liveEvent.event.location} />
+                          </span>
                         </div>
                       )}
                     </div>

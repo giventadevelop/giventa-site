@@ -13,6 +13,8 @@ export interface FeaturedEventWithMedia {
 }
 
 export const MAX_FEATURED_EVENTS_HOMEPAGE = 3;
+/** Homepage Live strip. Extra live events stay out of Featured / Upcoming. */
+export const MAX_LIVE_EVENTS_HOMEPAGE = 2;
 
 /**
  * Featured strip logic (must match `useFilteredEvents` / `featured` case).
@@ -74,6 +76,40 @@ export function mediaImageUrl(mediaItem: EventMediaDTO | null | undefined): stri
       'thumbnail_url'
     ) ||
     undefined
+  );
+}
+
+/**
+ * Live Events card image. Prefer a dedicated live banner, then the homepage
+ * hero, then featured / flyer.
+ */
+export function pickLiveEventMedia(media: EventMediaDTO[]): EventMediaDTO | null {
+  const withUrl = media.filter((m) => mediaImageUrl(m));
+  if (withUrl.length === 0) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const displayable = withUrl.filter((m) => {
+    const displayDateValue = m.startDisplayingFromDate;
+    if (!displayDateValue) return true;
+    try {
+      const [year, month, day] = displayDateValue.split('-').map(Number);
+      const displayDate = new Date(year, month - 1, day);
+      displayDate.setHours(0, 0, 0, 0);
+      return displayDate <= today;
+    } catch {
+      return true;
+    }
+  });
+  const pool = displayable.length > 0 ? displayable : withUrl;
+
+  return (
+    pool.find((m) => m.isLiveEventImage === true) ||
+    pool.find((m) => m.isHomePageHeroImage === true) ||
+    pool.find((m) => m.isFeaturedEventImage === true) ||
+    pool.find((m) => m.eventFlyer === true) ||
+    pool[0] ||
+    null
   );
 }
 

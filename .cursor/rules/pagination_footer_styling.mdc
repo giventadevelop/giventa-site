@@ -7,7 +7,7 @@ alwaysApply: true
 # Pagination Footer Styling Pattern
 
 ## **Overview**
-This rule defines the standard pattern for pagination footer controls used across admin pages and list components. The pattern includes Previous/Next navigation buttons, page information display, and item count text, all styled consistently with the admin interface design system.
+This rule defines the standard pattern for pagination footer controls used across admin pages and list components. The pattern includes Previous/Next navigation buttons, page information display, item count text, and Go to page, all styled consistently with the admin interface design system.
 
 ## **Problem Solved**
 - **Consistent Pagination UI**: Ensures all pagination footers use the same visual pattern
@@ -15,6 +15,7 @@ This rule defines the standard pattern for pagination footer controls used acros
 - **Page Information Display**: Consistent page number and item count presentation
 - **Accessibility**: Proper ARIA labels and disabled states
 - **Responsive Design**: Works across different screen sizes
+- **Go to page**: Every list footer shows a 1-based Go to page control that jumps to the requested page
 
 ## **Core Pattern**
 
@@ -30,6 +31,7 @@ This rule defines the standard pattern for pagination footer controls used acros
   <div className="text-center mt-3">
     {/* Item Count Text */}
   </div>
+  {/* Go to page */}
 </div>
 ```
 
@@ -256,6 +258,7 @@ const endItem = totalCount > 0 ? currentPageZeroBased * pageSize + Math.min(page
 ## **Best Practices**
 
 ### **DO:**
+- ✅ Show Go to page on every list footer, with a 1-based input and a jump to the requested page
 - ✅ Use consistent button styling: `px-5 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700`
 - ✅ Always include `title` and `aria-label` attributes
 - ✅ Use `border-2` for visible borders

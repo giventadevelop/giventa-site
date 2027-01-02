@@ -1,6 +1,7 @@
 import type { EventDetailsDTO } from '@/types';
 import { isTicketedFundraiserEvent } from '@/lib/donation/utils';
 import { isTicketedEventCube } from '@/lib/eventcube/utils';
+import { isEventEnded } from '@/lib/homepage/eventLiveWindow';
 
 export interface HeroOverlayInfo {
   image: string;
@@ -11,22 +12,13 @@ export interface HeroOverlayInfo {
 /**
  * Returns overlay info for "Buy Tickets" / "Fundraiser" / "Register Here" CTA
  * shown at bottom-right of hero or featured event image.
- * Only returns a value for upcoming (today or future) events: ticketed, ticketed fundraiser, or registration-required.
+ * Only returns a value while the event has not ended in its timezone: ticketed, ticketed fundraiser, or registration-required.
  */
 export function getOverlayInfo(event: EventDetailsDTO | null): HeroOverlayInfo | null {
   if (!event || !event.id) return null;
 
-  const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const eventDateStr = event.startDate ? event.startDate.split('T')[0] : null;
-
-  if (!eventDateStr) return null;
-
-  const isToday = eventDateStr === todayStr;
-  const isFuture = eventDateStr > todayStr;
-  const isUpcomingLocal = isToday || isFuture;
-
-  if (!isUpcomingLocal) return null;
+  if (!event.startDate && !event.endDate) return null;
+  if (isEventEnded(event)) return null;
 
   const isTicketedFundraiser = isTicketedFundraiserEvent(event);
 

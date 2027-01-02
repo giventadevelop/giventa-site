@@ -1,0 +1,526 @@
+---
+description: List pagination page sizes, leftover-row centering, and pagination footer styling
+globs: **/*.tsx, **/*.ts, **/*.jsx
+alwaysApply: true
+---
+
+# Pagination and Pagination Footer Styling
+
+## **Overview**
+This rule defines how list pages choose a page size, how leftover cards sit in a short last row, and the standard pagination footer controls used across admin pages and list components. The footer includes Previous/Next navigation buttons, page information display, item count text, and Go to page, all styled consistently with the current website design system.
+
+## **Problem Solved**
+- **Consistent Pagination UI**: Ensures all pagination footers use the same visual pattern
+- **Button Styling**: Standardized Previous/Next button appearance with hover effects
+- **Page Information Display**: Consistent page number and item count presentation
+- **Accessibility**: Proper ARIA labels and disabled states
+- **Responsive Design**: Works across different screen sizes
+- **Page Size Defaults**: Ordinary list pages, including Downloads & Links, use 20 items
+- **Leftover Row Layout**: A last row with fewer cards than the current column count stays card-sized and centered
+- **Links Section Headers**: When a Links subsection continues onto the next page, that subsection heading is shown again
+- **Identifier Safety**: Footer props must use names that exist in render scope, and shared pagination `page` is always zero-based
+- **Go to page**: Every list footer shows a 1-based Go to page control that jumps to the requested page
+
+## **Page Size Defaults**
+
+### **Default page size: 20**
+- **Rule:** List pages default to **20** items per page, including Downloads & Links.
+- **Examples:** Gallery `ITEMS_PER_PAGE = 20`, Events `EVENTS_PAGE_SIZE = 20`, Polls `pageSize = 20`, typeahead catalog `PAGE_SIZE = 20`, Downloads `DOWNLOADS_PAGE_SIZE = 20`, Links `LINKS_PAGE_SIZE = 20`.
+- **Footer:** Shared list footers do not choose the page size. They render Previous/Next, the showing-count line, and Go to page from the `pageSize` the page passes in.
+
+```tsx
+// ✅ DO: List pages default to 20, including Downloads & Links
+const ITEMS_PER_PAGE = 20;
+const DOWNLOADS_PAGE_SIZE = 20;
+const LINKS_PAGE_SIZE = 20;
+
+// ❌ DON'T: Invent a one-off page size for a catalog or cover-card list
+const ITEMS_PER_PAGE = 6;
+```
+
+## **Slice Algorithm**
+
+Load the full list, then cut it with zero-based paging:
+
+1. `pageCount = Math.ceil(total / pageSize) || 1`
+2. Clamp the current page: `pageSafe = Math.min(page, pageCount - 1)`
+3. `slice(pageSafe * pageSize, pageSafe * pageSize + pageSize)`
+4. The last page shows the remainder, which can be smaller than `pageSize`
+
+## **Identifier Safety and Zero-Based Page Mapping**
+
+Shared list footers always receive a **zero-based** `page`. Bulk footer replacement must read the local page and count bindings in that file before writing props. Do not invent `totalCount` or `page` just because the shared footer uses those prop names.
+
+- Pass the list’s existing count name: `totalUsers`, `totalElements`, `result.total`, `filtered.length`, `totalAlbums`, `totalEvents`.
+- A name used only inside a fetch function is **not** in scope at the footer.
+- If page state is 1-based, convert at the footer: `page={page - 1}` and `onPageChange={(next) => setPage(next + 1)}`.
+- After any pagination sweep, confirm every `page`, `pageSize`, and count identifier is declared in **render scope**, not merely present somewhere in the file.
+
+```tsx
+// ✅ DO: Keep zero-based page and the list’s own total
+<ListPagination
+  page={page}
+  pageSize={pageSize}
+  totalCount={totalCount}
+  onPageChange={setPage}
+/>
+
+// ❌ DON'T: Invent totalCount or pass a 1-based page
+<ListPagination
+  page={page}
+  totalCount={totalCount}
+/>
+```
+
+## **Go to Page**
+
+Every list footer shows **Go to page** under the showing-count line.
+
+- Shared list footers show Go to page under the showing-count line. Admin list pages that still hand-roll Previous/Next must add the same Go control.
+- Keep the current site look. The Go control still appears under the showing-count line.
+- The input is **1-based**. Convert to the footer’s zero-based page before calling `onPageChange`.
+- Shared pagination `page` stays zero-based. Do not pass a 1-based page just because the Go input is 1-based.
+- Disable Go when `loading` is true or there is only one page.
+- Clamp or ignore values outside `1..totalPages`.
+- Wrappers must jump to the requested page. Do not translate a jump into a single Previous or Next step.
+- Render Go to page as a `div` with a button, not a nested `<form>`. Nested forms cause hydration errors. Enter in the page input still jumps.
+
+```tsx
+// ✅ DO: Jump to the requested zero-based page
+onPageChange(oneBasedPage - 1);
+
+// ❌ DON'T: Step only one page when Go requests a farther page
+onPageChange((next) => {
+  if (next < page) onPrev();
+  else if (next > page) onNext();
+});
+```
+
+```tsx
+const linksPages = Math.ceil(linksTotal / LINKS_PAGE_SIZE) || 1;
+const linksPageSafe = Math.min(linksPage, linksPages - 1);
+const pageLinks = links.slice(
+  linksPageSafe * LINKS_PAGE_SIZE,
+  linksPageSafe * LINKS_PAGE_SIZE + LINKS_PAGE_SIZE,
+);
+```
+
+### **Current Downloads & Links counts**
+- **Downloads:** 9 files → all 9 fit on page 1 at size 20
+- **Links:** 14 items (Featured links, then Social, then Affiliations) → all 14 fit on page 1 at size 20
+- Paginate the **flat** Links list first, then group only the current page. A section can split across pages when the list is longer than 20.
+- The last page shows the remainder whenever a list exceeds 20.
+
+### **Repeat Links subsection headers**
+When Featured links, Social, or Affiliations continues onto the next page, render that subsection heading again above the continued cards. Do not add a "(continued)" suffix.
+
+```tsx
+{groupedPageLinks.map((group) => (
+  <section key={group.group}>
+    <h3 className="adv-h4">{group.group}</h3>
+    {/* cards for this group on the current page */}
+  </section>
+))}
+```
+
+## **Leftover-Row Centering**
+
+`.adv-raised-grid` is a wrapping flex row with `justify-content: center`. Cards keep a fixed column width, so a short last row stays card-sized and centered:
+
+- **Phone (`< 640px`)**: 1 card per row
+- **Tablet (`640px+`)**: 2 cards per row
+- **Desktop (`1024px+`)**: 3 cards per row
+
+```css
+.adv .adv-raised-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: var(--adv-space-5);
+}
+```
+
+If desktop has 1 or 2 leftover cards, or tablet has 1 leftover card, those cards stay the same width as a full-row card and sit in the center of the row.
+
+## **Links Social Cover Overlays**
+
+Social cards on `/downloads?tab=links` overlay the cover with a brand chip and the company title. Featured links and Affiliations stay without that overlay.
+
+- Map the Social label to a platform (`Website`, `LinkedIn`, `Twitter / X`, `Facebook`, `Instagram`, `YouTube`, `Blogger`).
+- Chip about **4.75rem**; glyph about **2.5rem**. Title stays one line, white, on a dark gradient bar.
+- Overlay is `aria-hidden`; the card heading remains the accessible name.
+- Keep `alt=""` on the cover image.
+
+### **Blogger in Social**
+Resolve Blogger the same way as contact social icons:
+
+1. Tenant settings `bloggerUrl`
+2. Else the published profile `websiteUrl` when the host is `blogspot.com` or `blogger.com`
+3. Skip the Blogger card only when that resolved URL is empty
+
+Keep the existing Website card even when Website and Blogger share the same blogspot URL. Blogger chip color is `#ff5722`.
+
+## **Core Pattern**
+
+### **Pagination Container**
+```tsx
+// ✅ DO: Use the standard pagination footer container
+<div className="mt-8">
+  <div className="flex justify-between items-center">
+    {/* Previous Button */}
+    {/* Page Info */}
+    {/* Next Button */}
+  </div>
+  <div className="text-center mt-3">
+    {/* Item Count Text */}
+  </div>
+  {/* Go to page */}
+</div>
+```
+
+### **Previous/Next Button Structure**
+```tsx
+// ✅ DO: Use the standard pagination button pattern
+<button
+  onClick={onPrevPage}
+  disabled={isPrevDisabled}
+  className="px-5 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold rounded-lg shadow-sm border-2 border-blue-400 hover:border-blue-500 disabled:bg-blue-100 disabled:border-blue-300 disabled:text-blue-500 disabled:cursor-not-allowed flex items-center gap-2 transition-all duration-300 hover:scale-105 hover:shadow-md"
+  title="Previous Page"
+  aria-label="Previous Page"
+  type="button"
+>
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+  </svg>
+  <span>Previous</span>
+</button>
+```
+
+## **Key CSS Properties**
+
+### **Pagination Container Requirements**
+- **`mt-8`**: Top margin (32px) for spacing above pagination
+- **`flex justify-between items-center`**: Horizontal layout with buttons on sides, page info in center
+- **`text-center mt-3`**: Centered item count text with spacing (12px)
+
+### **Button Requirements**
+- **`px-5 py-2.5`**: Padding (20px horizontal, 10px vertical)
+- **`bg-blue-100`**: Light blue background
+- **`hover:bg-blue-200`**: Darker blue on hover
+- **`text-blue-700`**: Dark blue text color
+- **`font-semibold`**: Bold text weight
+- **`rounded-lg`**: Large border radius (8px)
+- **`shadow-sm`**: Small shadow for depth
+- **`border-2 border-blue-400`**: 2px border with medium blue color
+- **`hover:border-blue-500`**: Darker border on hover
+- **`disabled:bg-blue-100 disabled:border-blue-300 disabled:text-blue-500 disabled:cursor-not-allowed`**: Disabled state styling
+- **`flex items-center gap-2`**: Flex layout with icon and text, 8px gap
+- **`transition-all duration-300`**: Smooth transitions
+- **`hover:scale-105`**: 5% scale increase on hover
+- **`hover:shadow-md`**: Medium shadow on hover
+
+### **Page Info Display Requirements**
+- **`px-4 py-2`**: Padding (16px horizontal, 8px vertical)
+- **`bg-blue-50`**: Very light blue background
+- **`border-2 border-blue-300`**: 2px border with light blue color
+- **`rounded-lg`**: Large border radius (8px)
+- **`shadow-sm`**: Small shadow
+- **`text-sm font-bold text-blue-700`**: Small, bold, dark blue text
+- **`text-blue-600`**: Medium blue for page numbers
+
+### **Item Count Text Requirements**
+- **`inline-flex items-center`**: Inline flex layout
+- **`px-4 py-2`**: Padding (16px horizontal, 8px vertical)
+- **`bg-blue-50`**: Very light blue background
+- **`border-2 border-blue-300`**: 2px border with light blue color
+- **`rounded-lg`**: Large border radius (8px)
+- **`shadow-sm`**: Small shadow
+- **`text-sm text-gray-700`**: Small, gray text
+- **`font-bold text-blue-600`**: Bold, medium blue for numbers
+
+## **Icon Specifications**
+
+### **Previous Button Icon (Left Arrow)**
+```tsx
+<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+</svg>
+```
+- **Size**: `w-5 h-5` (20px × 20px)
+- **Stroke Width**: `2.5` (thicker for visibility)
+- **Color**: Inherits from button text color (`text-blue-700`)
+
+### **Next Button Icon (Right Arrow)**
+```tsx
+<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+</svg>
+```
+- **Size**: `w-5 h-5` (20px × 20px)
+- **Stroke Width**: `2.5` (thicker for visibility)
+- **Color**: Inherits from button text color (`text-blue-700`)
+
+## **Complete Example**
+
+### **Full Pagination Footer**
+```tsx
+{/* Pagination Controls - Always visible, matching admin page style */}
+<div className="mt-8">
+  <div className="flex justify-between items-center">
+    {/* Previous Button */}
+    <button
+      onClick={onPrevPage}
+      disabled={isPrevDisabled}
+      className="px-5 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold rounded-lg shadow-sm border-2 border-blue-400 hover:border-blue-500 disabled:bg-blue-100 disabled:border-blue-300 disabled:text-blue-500 disabled:cursor-not-allowed flex items-center gap-2 transition-all duration-300 hover:scale-105 hover:shadow-md"
+      title="Previous Page"
+      aria-label="Previous Page"
+      type="button"
+    >
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+      </svg>
+      <span>Previous</span>
+    </button>
+
+    {/* Page Info */}
+    <div className="px-4 py-2 bg-blue-50 border-2 border-blue-300 rounded-lg shadow-sm">
+      <span className="text-sm font-bold text-blue-700">
+        Page <span className="text-blue-600">{displayPage}</span> of <span className="text-blue-600">{totalPages}</span>
+      </span>
+    </div>
+
+    {/* Next Button */}
+    <button
+      onClick={onNextPage}
+      disabled={isNextDisabled}
+      className="px-5 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold rounded-lg shadow-sm border-2 border-blue-400 hover:border-blue-500 disabled:bg-blue-100 disabled:border-blue-300 disabled:text-blue-500 disabled:cursor-not-allowed flex items-center gap-2 transition-all duration-300 hover:scale-105 hover:shadow-md"
+      title="Next Page"
+      aria-label="Next Page"
+      type="button"
+    >
+      <span>Next</span>
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
+  </div>
+
+  {/* Item Count Text */}
+  <div className="text-center mt-3">
+    {totalCount > 0 ? (
+      <div className="inline-flex items-center px-4 py-2 bg-blue-50 border-2 border-blue-300 rounded-lg shadow-sm">
+        <span className="text-sm text-gray-700">
+          Showing <span className="font-bold text-blue-600">{startItem}</span> to <span className="font-bold text-blue-600">{endItem}</span> of <span className="font-bold text-blue-600">{totalCount}</span> events
+        </span>
+      </div>
+    ) : (
+      <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-50 border-2 border-orange-300 rounded-lg shadow-sm">
+        <svg className="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span className="text-sm font-medium text-orange-700">No events found</span>
+        <span className="text-sm text-orange-600">[No events match your criteria]</span>
+      </div>
+    )}
+  </div>
+
+  {/* Go to page — div + button, not a nested form */}
+  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+    <label className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700">
+      <span>Go to page</span>
+      <input
+        type="number"
+        min={1}
+        max={totalPages}
+        step={1}
+        inputMode="numeric"
+        value={goValue}
+        placeholder={String(displayPage)}
+        disabled={loading || totalPages <= 1}
+        onChange={(event) => setGoValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            jumpToEnteredPage();
+          }
+        }}
+        className="w-20 px-3 py-2 bg-blue-50 border-2 border-blue-300 rounded-lg shadow-sm text-sm font-bold text-blue-700 text-center disabled:border-blue-200 disabled:text-blue-400 disabled:cursor-not-allowed"
+        title="Go to page"
+        aria-label="Go to page number"
+      />
+    </label>
+    <button
+      type="button"
+      onClick={jumpToEnteredPage}
+      disabled={loading || totalPages <= 1}
+      className="px-5 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700 font-semibold rounded-lg shadow-sm border-2 border-blue-400 hover:border-blue-500 disabled:bg-blue-100 disabled:border-blue-300 disabled:text-blue-500 disabled:cursor-not-allowed flex items-center gap-2 transition-all duration-300 hover:scale-105 hover:shadow-md"
+      title="Go to page"
+      aria-label="Go to page"
+    >
+      Go
+    </button>
+  </div>
+</div>
+```
+
+## **Disabled State Handling**
+
+### **Button Disabled Logic**
+```tsx
+// Calculate disabled states
+const totalPages = Math.ceil(totalCount / pageSize) || 1;
+const isPrevDisabled = currentPageZeroBased === 0 || loading;
+const isNextDisabled = currentPageZeroBased >= totalPages - 1 || loading;
+```
+
+### **Disabled State Styling**
+- **Background**: `disabled:bg-blue-100` (same as normal, no hover change)
+- **Border**: `disabled:border-blue-300` (lighter border)
+- **Text**: `disabled:text-blue-500` (lighter text)
+- **Cursor**: `disabled:cursor-not-allowed` (not-allowed cursor)
+- **Hover Effects**: Disabled automatically by browser (no scale, no shadow change)
+
+## **Page Number Calculation**
+
+### **Zero-Based vs One-Based Indexing**
+```tsx
+// EventList uses 1-based page indexing by default, but manage-events uses 0-based
+// Convert to 0-based for calculations if page is 0 (indicating 0-based indexing)
+const isZeroBased = page === 0;
+const currentPageZeroBased = isZeroBased ? page : page - 1;
+const displayPage = isZeroBased ? page + 1 : page; // Display as 1-based
+
+const totalPages = Math.ceil(totalCount / pageSize) || 1;
+const startItem = totalCount > 0 ? currentPageZeroBased * pageSize + 1 : 0;
+const endItem = totalCount > 0 ? currentPageZeroBased * pageSize + Math.min(pageSize, totalCount - currentPageZeroBased * pageSize) : 0;
+```
+
+## **Empty State Pattern**
+
+### **No Items Found Display**
+```tsx
+<div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-50 border-2 border-orange-300 rounded-lg shadow-sm">
+  <svg className="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+  </svg>
+  <span className="text-sm font-medium text-orange-700">No events found</span>
+  <span className="text-sm text-orange-600">[No events match your criteria]</span>
+</div>
+```
+
+- **Background**: `bg-orange-50` (light orange for warning/empty state)
+- **Border**: `border-2 border-orange-300` (orange border)
+- **Icon**: Info icon in orange (`text-orange-500`)
+- **Text**: Orange text colors (`text-orange-700`, `text-orange-600`)
+
+## **Accessibility Requirements**
+
+### **Required Attributes**
+- **`title`**: Tooltip text for hover state
+- **`aria-label`**: Screen reader accessible label (should match button text)
+- **`type="button"`**: Explicit button type
+- **`disabled`**: Proper disabled state handling
+
+### **Example with Accessibility**
+```tsx
+<button
+  onClick={onPrevPage}
+  disabled={isPrevDisabled}
+  className="..."
+  title="Previous Page"
+  aria-label="Previous Page"
+  type="button"
+>
+  {/* Button content */}
+</button>
+```
+
+## **Best Practices**
+
+### **DO:**
+- ✅ Use **20** as the default page size on list pages, including Downloads & Links
+- ✅ Show Go to page on every list footer, with a 1-based input and a jump to the requested page
+- ✅ Repeat a Links subsection heading when that section continues onto the next page
+- ✅ Center leftover cards when a row has fewer than 3 cards on desktop, 2 on tablet, or 1 on phone
+- ✅ Use consistent button styling: `px-5 py-2.5 bg-blue-100 hover:bg-blue-200 text-blue-700`
+- ✅ Always include `title` and `aria-label` attributes
+- ✅ Use `border-2` for visible borders
+- ✅ Include hover effects: `hover:scale-105 hover:shadow-md`
+- ✅ Use `disabled:` variants for disabled states
+- ✅ Display page numbers in medium blue (`text-blue-600`)
+- ✅ Use `inline-flex` for item count text container
+- ✅ Include empty state with orange styling when no items
+
+### **DON'T:**
+- ❌ Mix different button styles on the same page
+- ❌ Skip accessibility attributes (`title`, `aria-label`)
+- ❌ Use different border widths (always use `border-2`)
+- ❌ Omit hover effects
+- ❌ Use different color schemes for pagination
+- ❌ Skip disabled state styling
+- ❌ Use different spacing values
+- ❌ Stretch leftover cards to fill an incomplete row
+
+## **Color Reference Table**
+
+| Element | Background | Border | Text | Hover Background | Hover Border |
+|----|----|----|----|----|----|
+| Button (Normal) | `bg-blue-100` | `border-blue-400` | `text-blue-700` | `hover:bg-blue-200` | `hover:border-blue-500` |
+| Button (Disabled) | `bg-blue-100` | `border-blue-300` | `text-blue-500` | — | — |
+| Page Info | `bg-blue-50` | `border-blue-300` | `text-blue-700` | — | — |
+| Item Count | `bg-blue-50` | `border-blue-300` | `text-gray-700` | — | — |
+| Empty State | `bg-orange-50` | `border-orange-300` | `text-orange-700` | — | — |
+
+## **Reference Implementation**
+
+- **Downloads & Links**: [`src/app/downloads/DownloadsLinksClient.tsx`](mdc:src/app/downloads/DownloadsLinksClient.tsx) — page size 20, Social overlays, leftover-row grid, repeated subsection headers
+- **Links data**: [`src/lib/profileLinks.ts`](mdc:src/lib/profileLinks.ts) — Featured, Social (including Blogger), Affiliations
+- **Gallery**: [`src/app/gallery/GalleryContent.tsx`](mdc:src/app/gallery/GalleryContent.tsx) — `ITEMS_PER_PAGE = 20`
+- **List footers**: every paginated list shows Previous / Page / Next, the showing count, and Go to page
+- **EventList Component**: [`src/components/EventList.tsx`](mdc:src/components/EventList.tsx) - Lines 601-653
+- **Manage Events Page**: [`src/app/admin/manage-events/page.tsx`](mdc:src/app/admin/manage-events/page.tsx) - Uses EventList with pagination
+
+## **Troubleshooting**
+
+### **Buttons Not Scaling on Hover?**
+- Check that `hover:scale-105` is included
+- Verify `transition-all duration-300` is present
+- Ensure parent container doesn't have `overflow-hidden` that clips the scale
+
+### **Disabled State Not Working?**
+- Verify `disabled` prop is set correctly
+- Check that `disabled:` variants are included in className
+- Ensure disabled state logic calculates correctly
+
+### **Page Numbers Not Displaying?**
+- Verify page calculation logic (zero-based vs one-based)
+- Check that `displayPage` and `totalPages` are calculated correctly
+- Ensure `totalCount` and `pageSize` are provided
+
+### **Item Count Text Not Centered?**
+- Verify `text-center` is on the container div
+- Check that `inline-flex` is used for the item count box
+- Ensure parent container has proper width
+
+### **A page shows fewer than 20 cards?**
+- Downloads & Links page size is 20, so the last page shows the remainder
+- Links are paginated as a flat list, then grouped, so a section can continue on the next page and its heading is shown again
+
+### **Leftover cards stretched or left-aligned?**
+- Confirm `.adv-raised-grid` uses `justify-content: center`
+- Confirm cards keep the column `flex-basis` / `max-width` instead of growing to fill the row
+
+### **Go to page missing or not jumping?**
+- Confirm the footer still shows Go to page under the showing-count line
+- Confirm the input is 1-based and the jump converts to the list’s zero-based page
+- Confirm Go is disabled when there is only one page or the list is loading
+- Confirm the control is a `div` plus button, not a nested form
+- Shared and admin list footers keep the blue Go control from this rule
+
+## **Related Patterns**
+
+- See [Admin Action Buttons](mdc:.cursor/rules/admin_action_buttons.mdc) for button styling patterns
+- See [Icon Standards](mdc:.cursor/rules/icon_standards.mdc) for icon sizing and styling
+- See [MOSC Styling Standards](mdc:.cursor/rules/mosc_styling_standards.mdc) for overall design system
+- See [`src/components/EventList.tsx`](mdc:src/components/EventList.tsx) for complete implementation

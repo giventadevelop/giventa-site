@@ -15,6 +15,9 @@ import { useDeferredFetch } from '@/hooks/usePageReady';
 import { getHomepageCacheKey } from '@/lib/homepageCacheKeys';
 import { normalizeEventMediasList } from '@/lib/homepage/homepageApiNormalize';
 import { mediaImageUrl } from '@/lib/homepage/featuredEvents';
+import { timeZoneAbbr } from '@/lib/eventTimeZone';
+import { isEventEnded, isEventLiveNow } from '@/lib/homepage/eventLiveWindow';
+import { EventMapsLink } from '@/components/EventMapsLink';
 
 /**
  * Same preference order as Featured Events: homepage hero → featured image →
@@ -244,7 +247,7 @@ function UpcomingEventGlassCard({
                   </svg>
                 </div>
                 <span className="text-lg font-semibold">
-                  {formatTime(event.startTime)} - {formatTime(event.endTime)}
+                  {formatTime(event.startTime)} - {formatTime(event.endTime)} ({timeZoneAbbr(event.startDate, event.timezone)})
                 </span>
               </div>
               {event.location && (
@@ -255,7 +258,10 @@ function UpcomingEventGlassCard({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                   </div>
-                  <span className="text-lg font-semibold">{event.location}</span>
+                  <span className="text-lg font-semibold inline-flex flex-wrap items-center gap-2">
+                    {event.location}
+                    <EventMapsLink location={event.location} />
+                  </span>
                 </div>
               )}
             </div>
@@ -397,7 +403,7 @@ const UpcomingEventsSection: React.FC = () => {
   const shouldFetch = useDeferredFetch(300);
 
   // Cache key for sessionStorage (env-prefixed so local/dev/prod are separate)
-  const CACHE_KEY = getHomepageCacheKey('homepage_events_cache', 7);
+  const CACHE_KEY = getHomepageCacheKey('homepage_events_cache', 8);
   const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
   // Run cache read before paint so cached data shows immediately (no delay on refresh)
@@ -412,8 +418,17 @@ const UpcomingEventsSection: React.FC = () => {
             sessionStorage.removeItem(CACHE_KEY);
             return;
           }
-          setEvents(data ?? []);
-          setIsUpcomingEvents(isUpcoming !== false);
+          const cachedEvents = Array.isArray(data) ? data : [];
+          const now = new Date();
+          const stillCurrent = isUpcoming !== false
+            ? cachedEvents.filter((event: EventDetailsDTO) => !isEventEnded(event, now))
+            : cachedEvents.filter((event: EventDetailsDTO) => isEventEnded(event, now));
+          if (isUpcoming !== false && stillCurrent.length === 0) {
+            sessionStorage.removeItem(CACHE_KEY);
+            return;
+          }
+          setEvents(stillCurrent);
+          setIsUpcomingEvents(isUpcoming !== false && stillCurrent.length > 0);
           setLoading(false);
         }
       }
@@ -450,11 +465,20 @@ const UpcomingEventsSection: React.FC = () => {
             if (cachedEventsMissingThumbnails(data)) {
               sessionStorage.removeItem(CACHE_KEY);
             } else {
-              console.log('✅ Using cached events data');
-              setEvents(data);
-              setIsUpcomingEvents(isUpcoming);
-              setLoading(false);
-              return;
+              const cachedEvents = Array.isArray(data) ? data : [];
+              const now = new Date();
+              const stillCurrent = isUpcoming
+                ? cachedEvents.filter((event: EventDetailsDTO) => !isEventEnded(event, now))
+                : cachedEvents.filter((event: EventDetailsDTO) => isEventEnded(event, now));
+              if (isUpcoming && stillCurrent.length === 0) {
+                sessionStorage.removeItem(CACHE_KEY);
+              } else {
+                console.log('✅ Using cached events data');
+                setEvents(stillCurrent);
+                setIsUpcomingEvents(isUpcoming && stillCurrent.length > 0);
+                setLoading(false);
+                return;
+              }
             }
           }
         }
@@ -471,7 +495,8 @@ const UpcomingEventsSection: React.FC = () => {
         // First try to get upcoming events
         // Fetch more events (15) to account for recurring events being grouped into single occurrences
         // After processing, we'll limit to 6 events for display
-        const today = new Date().toISOString().split('T')[0];
+        const today = formatInTimeZone(new Date(), 'America/New_York', 'yyyy-MM-dd');
+        const now = new Date();
         const tenantId = getTenantId();
         const upcomingParams = new URLSearchParams({
           'tenantId.equals': tenantId,
@@ -481,11 +506,33 @@ const UpcomingEventsSection: React.FC = () => {
           'startDate.greaterThanOrEqual': today,
           'isActive.equals': 'true' // Only show active events
         });
+        const runningParams = new URLSearchParams({
+          'tenantId.equals': tenantId,
+          sort: 'startDate,asc',
+          page: '0',
+          size: '15',
+          'startDate.lessThan': today,
+          'endDate.greaterThanOrEqual': today,
+          'isActive.equals': 'true',
+        });
 
-        const upcomingRes = await fetch(`/api/proxy/event-details?${upcomingParams.toString()}`);
+        const [upcomingRes, runningRes] = await Promise.all([
+          fetch(`/api/proxy/event-details?${upcomingParams.toString()}`),
+          fetch(`/api/proxy/event-details?${runningParams.toString()}`),
+        ]);
         if (!upcomingRes.ok) throw new Error('Failed to fetch upcoming events');
         const upcomingEvents: EventDetailsDTO[] = await upcomingRes.json();
-        let upcomingEventList = Array.isArray(upcomingEvents) ? upcomingEvents : [upcomingEvents];
+        const runningEvents: EventDetailsDTO[] = runningRes.ok ? await runningRes.json() : [];
+        const mergedById = new Map<number | string, EventDetailsDTO>();
+        for (const event of [
+          ...(Array.isArray(runningEvents) ? runningEvents : [runningEvents]),
+          ...(Array.isArray(upcomingEvents) ? upcomingEvents : [upcomingEvents]),
+        ]) {
+          if (event?.id != null) mergedById.set(event.id, event);
+        }
+        let upcomingEventList = Array.from(mergedById.values()).filter(
+          (event) => !isEventEnded(event, now) && !isEventLiveNow(event, now)
+        );
 
         // If we have upcoming events, use them
         if (upcomingEventList.length > 0) {
@@ -601,14 +648,16 @@ const UpcomingEventsSection: React.FC = () => {
             sort: 'startDate,desc',
             page: '0',
             size: '15', // Increased from 6 to 15 to ensure we have enough after recurring event grouping
-            'endDate.lessThan': today,
+            'endDate.lessThanOrEqual': today,
             'isActive.equals': 'true' // Only show active events
           });
 
           const pastRes = await fetch(`/api/proxy/event-details?${pastParams.toString()}`);
           if (!pastRes.ok) throw new Error('Failed to fetch past events');
           const pastEvents: EventDetailsDTO[] = await pastRes.json();
-          let pastEventList = Array.isArray(pastEvents) ? pastEvents : [pastEvents];
+          let pastEventList = (Array.isArray(pastEvents) ? pastEvents : [pastEvents]).filter(
+            (event) => event && isEventEnded(event, now)
+          );
 
           // Process recurring events to show only next occurrence (same logic as upcoming events)
           const todayDate = new Date();

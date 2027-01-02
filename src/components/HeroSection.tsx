@@ -155,7 +155,7 @@ const DynamicHeroImage: React.FC<{
   const heroFetchEnabled = useDeferredFetch(500);
   const [heroDataVersion, setHeroDataVersion] = useState(0);
 
-  const CACHE_KEY = getHomepageCacheKey('homepage_hero_section_cache');
+  const CACHE_KEY = getHomepageCacheKey('homepage_hero_section_cache', 2);
   const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes (same as other homepage sections)
 
   // Run cache read before paint so hero images and rotation show immediately on refresh (per HOMEPAGE_CACHE_IMPLEMENTATION_PLAN)

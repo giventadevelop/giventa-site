@@ -1,5 +1,6 @@
 import type { EventDetailsDTO, EventMediaDTO } from '@/types';
 import { isRecurringEvent, getNextOccurrenceDate } from '@/lib/eventUtils';
+import { isEventEnded } from '@/lib/homepage/eventLiveWindow';
 import { isAwsPresignedQueryUrl, isPresignedUrlExpired } from '@/lib/officialDocumentDownload';
 
 /** Event media row as returned by the API (camelCase and snake_case). */
@@ -114,14 +115,13 @@ function isInactiveEventForHero(event: EventDetailsDTO): boolean {
   return event.isActive === false || row.is_active === false;
 }
 
-/** True when the linked event is active and still upcoming (start today or later; recurring uses next occurrence). */
+/** True when the linked event is active and still upcoming or ongoing (not ended). Recurring uses next occurrence. */
 export function isUpcomingEventForHero(event: EventDetailsDTO): boolean {
   if (isInactiveEventForHero(event)) return false;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
   if (isRecurringEvent(event)) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const next = getNextOccurrenceDate(event, today);
     if (!next) return false;
     next.setHours(0, 0, 0, 0);
@@ -129,11 +129,7 @@ export function isUpcomingEventForHero(event: EventDetailsDTO): boolean {
   }
 
   if (!event.startDate) return false;
-  const [year, month, day] = event.startDate.split('-').map(Number);
-  if (!year || !month || !day) return false;
-  const start = new Date(year, month - 1, day);
-  start.setHours(0, 0, 0, 0);
-  return start.getTime() >= today.getTime();
+  return !isEventEnded(event);
 }
 
 async function fetchEventDetailsById(eventId: number): Promise<EventDetailsDTO | null> {

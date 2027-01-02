@@ -14,6 +14,9 @@ import {
 import { EventStripBannerImage } from '@/components/EventStripBannerImage';
 import { HomeSectionRail } from '@/components/HomeSectionRail';
 import { HomeSectionTitle } from '@/components/HomeSectionTitle';
+import { timeZoneAbbr } from '@/lib/eventTimeZone';
+import { isEventEnded } from '@/lib/homepage/eventLiveWindow';
+import { EventMapsLink } from '@/components/EventMapsLink';
 
 const MAX_FEATURED_EVENTS = MAX_FEATURED_EVENTS_HOMEPAGE;
 const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes (same as UpcomingEventsSection)
@@ -218,7 +221,11 @@ const FeaturedEventsSection: React.FC<FeaturedEventsSectionProps> = ({
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                           </div>
-                          <span className="text-xs font-medium sm:text-sm">{featuredEvent.event.startTime}</span>
+                          <span className="text-xs font-medium sm:text-sm">
+                            {featuredEvent.event.startTime}
+                            {featuredEvent.event.endTime ? ` – ${featuredEvent.event.endTime}` : ''}
+                            {` (${timeZoneAbbr(featuredEvent.event.startDate, featuredEvent.event.timezone)})`}
+                          </span>
                         </div>
                       )}
 
@@ -230,7 +237,10 @@ const FeaturedEventsSection: React.FC<FeaturedEventsSectionProps> = ({
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
                           </div>
-                          <span className="text-xs font-medium truncate sm:text-sm">{featuredEvent.event.location}</span>
+                          <span className="text-xs font-medium truncate sm:text-sm inline-flex items-center gap-1 min-w-0">
+                            {featuredEvent.event.location}
+                            <EventMapsLink location={featuredEvent.event.location} />
+                          </span>
                         </div>
                       )}
                     </div>
@@ -252,13 +262,7 @@ const FeaturedEventsSection: React.FC<FeaturedEventsSectionProps> = ({
                         <span className="text-xs font-semibold text-green-700 truncate">View</span>
                       </Link>
                       {(() => {
-                        const currentDate = new Date();
-                        currentDate.setHours(0, 0, 0, 0);
-                        const eventDate = featuredEvent.event.startDate ? new Date(featuredEvent.event.startDate) : null;
-                        if (eventDate) eventDate.setHours(0, 0, 0, 0);
-                        const isUpcoming = eventDate && eventDate >= currentDate;
-
-                        if (!isUpcoming || !featuredEvent.event.startDate || !featuredEvent.event.startTime) return null;
+                        if (isEventEnded(featuredEvent.event) || !featuredEvent.event.startDate || !featuredEvent.event.startTime) return null;
 
                         const start = toGoogleCalendarDate(featuredEvent.event.startDate, featuredEvent.event.startTime);
                         const end = toGoogleCalendarDate(featuredEvent.event.endDate || featuredEvent.event.startDate, featuredEvent.event.endTime || featuredEvent.event.startTime);

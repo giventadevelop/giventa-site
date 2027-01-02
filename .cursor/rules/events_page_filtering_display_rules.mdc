@@ -21,16 +21,18 @@ This rule defines the filtering logic, display rules, and "Buy Tickets" button/i
 ### **2. Date-Based Filtering**
 
 #### **Future Events (Default View)**
-- **Rule**: Show events where `startDate >= today` (including today)
-- **Backend Query**: `startDate.greaterThanOrEqual=today` (YYYY-MM-DD format)
+- **Rule**: Show active events whose end instant has not passed in the event timezone
+- **Backend Query**: `endDate.greaterThanOrEqual=today` (YYYY-MM-DD, site timezone), then drop rows where `isEventEnded` is true
 - **Sort Order**: `sort=startDate,asc` (earliest first)
-- **Display Logic**: Events happening today or in the future
+- **Display Logic**: Events still running or upcoming. An overnight event that ended at 1:00 AM is not Future even when `endDate` is today.
 
 #### **Past Events (Toggle View)**
-- **Rule**: Show events where `endDate < today`
-- **Backend Query**: `endDate.lessThan=today` (YYYY-MM-DD format)
+- **Rule**: Show events whose end instant has passed
+- **Backend Query**: `endDate.lessThanOrEqual=today` so same-day ends are included, then keep rows where `isEventEnded` is true
 - **Sort Order**: `sort=startDate,desc` (most recent first)
-- **Display Logic**: Events that have already ended
+- **Display Logic**: Events that have already ended, including overnight events that ended earlier today
+- Auto-switch to Past when the time-aware Future count is 0 and Past count is greater than 0
+- After that auto-switch, the Future/Past toggle must refetch. Do not skip the next list load, or Future can keep showing the past cards
 
 #### **Date Range Search (Overrides Toggle)**
 - **Rule**: If user specifies date range, it overrides Future/Past toggle
@@ -238,8 +240,8 @@ const limitedProcessedEvents = processedEvents.slice(0, EVENTS_PAGE_SIZE);
 
 ### **Standard Filters**
 - `isActive.equals=true` - Only active events
-- `startDate.greaterThanOrEqual=YYYY-MM-DD` - Future events (including today)
-- `endDate.lessThan=YYYY-MM-DD` - Past events
+- `endDate.greaterThanOrEqual=YYYY-MM-DD` - Future events (then drop `isEventEnded`)
+- `endDate.lessThanOrEqual=YYYY-MM-DD` - Past events (then keep `isEventEnded`)
 - `startDate.lessThanOrEqual=YYYY-MM-DD` - Date range end
 - `title.contains=searchTerm` - Title search (case-insensitive)
 
